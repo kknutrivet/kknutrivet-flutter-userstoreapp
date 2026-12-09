@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:firebase_core/firebase_core.dart';
@@ -54,9 +55,20 @@ class PushService {
   Future<void> init({
     required PushTokenRegistrar register,
     required void Function(String appRoute) onTapRoute,
-    required void Function(String title, String body, String appRoute)
+    required Future<void> Function(String id) onCampaignClick,
+    required void Function(String title, String body, String appRoute, VoidCallback recordClick)
         onForeground,
   }) async {
+    Future<void> recordClick(RemoteMessage message) async {
+      final id = message.data['trackingId'];
+      if (id is! String || id.isEmpty) return;
+      try {
+        await onCampaignClick(id);
+      } catch (_) {
+        // A failed receipt must never interrupt navigation.
+      }
+    }
+
     _registeredRegistrar = register;
     if (_ready) return;
     if (Firebase.apps.isEmpty) return;
@@ -77,10 +89,11 @@ class PushService {
         final body = message.notification?.body ??
             message.data['body']?.toString() ??
             '';
-        onForeground(title, body, route);
+        onForeground(title, body, route, () => unawaited(recordClick(message)));
       });
 
       FirebaseMessaging.onMessageOpenedApp.listen((message) {
+        unawaited(recordClick(message));
         debugPrint('[PushService] User tapped notification from background: ${message.messageId}');
         final route = mapMessageToAppRoute(message);
         if (route != null) onTapRoute(route);
@@ -89,6 +102,7 @@ class PushService {
       // Cold start from a terminated-state notification tap.
       final initial = await FirebaseMessaging.instance.getInitialMessage();
       if (initial != null) {
+        unawaited(recordClick(initial));
         debugPrint('[PushService] Launched from terminated notification: ${initial.messageId}');
         final initialRoute = mapMessageToAppRoute(initial);
         if (initialRoute != null) onTapRoute(initialRoute);

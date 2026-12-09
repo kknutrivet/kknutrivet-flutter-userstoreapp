@@ -8,6 +8,13 @@ class NotificationService {
   NotificationService(this._client);
   final ApiClient _client;
 
+  Future<void> recordCampaignClick(String trackingId) async {
+    await _client.post('/notifications/push-event', data: {
+      'trackingId': trackingId,
+      'event': 'clicked',
+    });
+  }
+
   Future<void> registerPushToken({
     required String token,
     String? previousToken,

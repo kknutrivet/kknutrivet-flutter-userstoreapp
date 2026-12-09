@@ -86,7 +86,8 @@ class _KkNutrivetAppState extends ConsumerState<KkNutrivetApp> {
           } catch (_) {}
         }
       },
-      onForeground: (title, body, route) {
+      onCampaignClick: (id) => ref.read(notificationServiceProvider).recordCampaignClick(id),
+      onForeground: (title, body, route, recordClick) {
         showToast(
           body.isNotEmpty ? body : title,
           type: AppToastType.info,
@@ -94,6 +95,7 @@ class _KkNutrivetAppState extends ConsumerState<KkNutrivetApp> {
           duration: const Duration(seconds: 4),
           actionLabel: 'View',
           onAction: () {
+            recordClick();
             try {
               ref.read(routerProvider).push(route);
             } catch (_) {
